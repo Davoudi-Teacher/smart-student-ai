@@ -30,6 +30,7 @@ from data.generate_data import (
     generate_attendance
 )
 
+
 # ==========================================================
 # PDF REPORT HELPER FOR CLASS / SCHOOL ANALYTICS
 # ==========================================================
@@ -2847,129 +2848,109 @@ elif page == "مدیریت نمرات":
 elif page == "ثبت دانش‌آموز":
     hero(
         "ثبت دانش‌آموز جدید",
-        "ثبت مشخصات، تصاویر چهره و ایجاد QR اختصاصی",
+        "ثبت مشخصات، گرفتن تصاویر چهره با دوربین گوشی و ایجاد QR اختصاصی",
         "📝"
     )
 
     section_title("اطلاعات دانش‌آموز")
 
-    # اگر کاربر از بخش تشخیص چهره به این صفحه آمده باشد،
-    # تصویر چهره ناشناس در این متغیر موجود است.
     unknown_photo_bytes = st.session_state.get("unknown_face_photo")
-
     if unknown_photo_bytes:
         st.info(
-            "تصویر چهره ناشناس به‌عنوان تصویر اول انتخاب شده است. "
-            "برای تکمیل ثبت‌نام، دو تصویر دیگر از همان دانش‌آموز بارگذاری کنید."
+            "تصویر چهره ناشناس از بخش تشخیص چهره منتقل شده است؛ "
+            "این تصویر به‌عنوان یکی از تصاویر ثبت‌نام محسوب می‌شود."
         )
-        st.image(
-            unknown_photo_bytes,
-            caption="تصویر منتقل‌شده از بخش تشخیص چهره",
-            width=220
-        )
+        st.image(unknown_photo_bytes, caption="تصویر منتقل‌شده از بخش تشخیص چهره", width=220)
+
+    # Reset token changes camera widget keys, allowing captured photos to be cleared.
+    camera_reset_token = st.session_state.get("registration_camera_reset_token", 0)
+    if st.button("🗑️ پاک کردن عکس‌های دوربین و شروع دوباره", key="clear_registration_camera"):
+        st.session_state["registration_camera_reset_token"] = camera_reset_token + 1
+        st.rerun()
+
+    st.markdown("### 📷 گرفتن عکس با دوربین گوشی یا رایانه")
+    st.caption(
+        "هر کادر را لمس کنید تا دوربین باز شود و عکس بگیرید. برای ثبت چهره، "
+        "سه تصویر واضح با حالت‌ها یا زاویه‌های کمی متفاوت تهیه کنید. "
+        "در گوشی، مرورگر ممکن است دوربین جلو یا عقب را پیشنهاد دهد."
+    )
+
+    camera_cols = st.columns(3)
+    camera_photos = []
+    for camera_index, camera_col in enumerate(camera_cols, start=1):
+        with camera_col:
+            camera_photo = st.camera_input(
+                f"گرفتن تصویر {camera_index}",
+                key=f"registration_camera_{camera_reset_token}_{camera_index}"
+            )
+            if camera_photo is not None:
+                camera_photos.append(camera_photo)
+                st.image(camera_photo, caption=f"تصویر دوربین {camera_index}")
+
+    st.markdown("### 🖼️ یا انتخاب تصاویر از دستگاه")
+    uploaded_photos = st.file_uploader(
+        "می‌توانید تصاویر موجود را نیز انتخاب کنید (اختیاری)",
+        type=["jpg", "jpeg", "png"],
+        accept_multiple_files=True,
+        key=f"registration_upload_{camera_reset_token}",
+        help="تصاویر انتخاب‌شده از دستگاه، همراه عکس‌های دوربین استفاده می‌شوند."
+    )
+
+    total_photo_count = len(camera_photos) + (len(uploaded_photos) if uploaded_photos else 0) + (1 if unknown_photo_bytes else 0)
+    st.info(f"تعداد تصاویر آماده ثبت: {total_photo_count} از حداقل ۳ تصویر")
 
     with st.form("student_registration_form"):
-
         col1, col2 = st.columns(2)
-
         with col1:
-            student_id = st.text_input(
-                "شناسه دانش‌آموز",
-                placeholder="مثلاً 11001"
-            )
+            student_id = st.text_input("شناسه دانش‌آموز", placeholder="مثلاً 11001")
             first_name = st.text_input("نام")
-            grade = st.selectbox(
-                "پایه تحصیلی",
-                ["دهم", "یازدهم", "دوازدهم"]
-            )
-
+            grade = st.selectbox("پایه تحصیلی", ["دهم", "یازدهم", "دوازدهم"])
         with col2:
             last_name = st.text_input("نام خانوادگی")
-            major = st.text_input(
-                "رشته تحصیلی",
-                value="شبکه و نرم‌افزار رایانه"
-            )
-            class_name = st.text_input(
-                "نام کلاس",
-                placeholder="مثلاً ۱۰ کامپیوتر - الف"
-            )
+            major = st.text_input("رشته تحصیلی", value="شبکه و نرم‌افزار رایانه")
+            class_name = st.text_input("نام کلاس", placeholder="مثلاً ۱۰ کامپیوتر - الف")
 
         st.markdown("---")
-        st.subheader("📸 تصاویر چهره دانش‌آموز")
-
-        required_uploads = 2 if unknown_photo_bytes else 3
-        uploader_label = (
-            "دو تصویر واضح دیگر از چهره دانش‌آموز انتخاب کنید"
-            if unknown_photo_bytes
-            else "حداقل ۳ تصویر واضح از چهره دانش‌آموز انتخاب کنید"
-        )
-
-        uploaded_photos = st.file_uploader(
-            uploader_label,
-            type=["jpg", "jpeg", "png"],
-            accept_multiple_files=True,
-            help="ترجیحاً تصاویر با زاویه و نور متفاوت انتخاب شوند."
-        )
-
-        uploaded_count = len(uploaded_photos) if uploaded_photos else 0
-        total_photo_count = uploaded_count + (1 if unknown_photo_bytes else 0)
-
-        st.info(
-            f"تعداد کل تصاویر: {total_photo_count} از ۳"
-        )
-
-        st.markdown("---")
-
-        submitted = st.form_submit_button(
-            "ثبت اطلاعات دانش‌آموز",
-            use_container_width=True
-        )
+        submitted = st.form_submit_button("ثبت اطلاعات دانش‌آموز", use_container_width=True)
 
     if submitted:
-        if not all([
-            student_id.strip(),
-            first_name.strip(),
-            last_name.strip(),
-            major.strip(),
-            class_name.strip()
-        ]):
-            st.warning("لطفاً تمام اطلاعات را تکمیل کنید.")
-
-        elif uploaded_count < required_uploads:
-            st.warning(
-                f"لطفاً حداقل {required_uploads} تصویر دیگر بارگذاری کنید."
-            )
-
+        if not all([student_id.strip(), first_name.strip(), last_name.strip(), major.strip(), class_name.strip()]):
+            st.warning("لطفاً تمام اطلاعات دانش‌آموز را تکمیل کنید.")
+        elif not student_id.strip().isdigit():
+            st.warning("شناسه دانش‌آموز باید فقط شامل رقم باشد.")
+        elif total_photo_count < 3:
+            st.warning("برای ثبت چهره، حداقل سه تصویر تهیه کنید. می‌توانید با دوربین عکس بگیرید یا از دستگاه انتخاب کنید.")
         else:
             images = []
             image_error = False
 
-            # ابتدا تصویر منتقل‌شده از بخش تشخیص چهره به فهرست اضافه می‌شود.
+            # First, add the image carried over from unknown-face identification.
             if unknown_photo_bytes:
-                first_image = cv2.imdecode(
-                    np.frombuffer(unknown_photo_bytes, dtype=np.uint8),
-                    cv2.IMREAD_COLOR
-                )
-
-                if first_image is None:
+                image = cv2.imdecode(np.frombuffer(unknown_photo_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+                if image is None:
                     st.error("تصویر منتقل‌شده از بخش تشخیص چهره قابل خواندن نیست.")
                     image_error = True
                 else:
-                    images.append(first_image)
+                    images.append(image)
 
-            # سپس تصاویر جدید بارگذاری‌شده اضافه می‌شوند.
+            # Camera images are captured directly in the browser/mobile camera.
             if not image_error:
-                for photo in uploaded_photos:
-                    image = cv2.imdecode(
-                        np.frombuffer(photo.getvalue(), dtype=np.uint8),
-                        cv2.IMREAD_COLOR
-                    )
+                for photo in camera_photos:
+                    image = cv2.imdecode(np.frombuffer(photo.getvalue(), dtype=np.uint8), cv2.IMREAD_COLOR)
+                    if image is None:
+                        st.error("یکی از تصاویر گرفته‌شده با دوربین قابل خواندن نیست.")
+                        image_error = True
+                        break
+                    images.append(image)
 
+            # Add images selected from the device, if any.
+            if not image_error and uploaded_photos:
+                for photo in uploaded_photos:
+                    image = cv2.imdecode(np.frombuffer(photo.getvalue(), dtype=np.uint8), cv2.IMREAD_COLOR)
                     if image is None:
                         st.error(f"تصویر {photo.name} قابل خواندن نیست.")
                         image_error = True
                         break
-
                     images.append(image)
 
             if not image_error and len(images) >= 3:
@@ -2983,31 +2964,16 @@ elif page == "ثبت دانش‌آموز":
                         class_name=class_name.strip(),
                         images=images
                     )
-
                     st.success("دانش‌آموز با موفقیت ثبت شد!")
+                    st.write("شناسه دانش‌آموز:", result["student_id"])
+                    st.write("تعداد تصاویر:", result["number_of_photos"])
+                    st.write("تعداد الگوهای چهره:", result["number_of_templates"])
+                    st.image(result["qr_path"], caption="QR اختصاصی دانش‌آموز", width=220)
 
-                    st.write(
-                        "شناسه دانش‌آموز:",
-                        result["student_id"]
-                    )
-                    st.write(
-                        "تعداد تصاویر:",
-                        result["number_of_photos"]
-                    )
-                    st.write(
-                        "تعداد الگوهای چهره:",
-                        result["number_of_templates"]
-                    )
-
-                    st.image(
-                        result["qr_path"],
-                        caption="QR اختصاصی دانش‌آموز",
-                        width=220
-                    )
-
-                    # جلوگیری از استفاده مجدد ناخواسته از تصویر در ثبت بعدی
                     st.session_state.pop("unknown_face_photo", None)
-
+                    # Reset camera/upload widgets so the next registration starts clean.
+                    st.session_state["registration_camera_reset_token"] = camera_reset_token + 1
+                    st.rerun()
                 except Exception as e:
                     st.error(f"خطا در ثبت دانش‌آموز: {e}")
 
